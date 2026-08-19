@@ -1,0 +1,7 @@
+.git
+vendor
+dist
+*.zip
+*.tar
+*.test
+*.out

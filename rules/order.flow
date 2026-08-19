@@ -1,0 +1,3 @@
+chain orderFlow {
+    THEN(validate, WHEN(notify, finish))
+}
