@@ -104,6 +104,16 @@ func NewExecutionContext(input any) *ExecutionContext {
 
 func (e *ExecutionContext) Input() any { return e.input }
 
+// SetLoopItem records the current FOR item. The execution layer uses a
+// dedicated hook so nested loops can preserve their caller's item.
+func (e *ExecutionContext) SetLoopItem(value any) { e.Set("item", value) }
+
+func (e *ExecutionContext) ClearLoopItem() {
+	e.valuesMu.Lock()
+	delete(e.values, "item")
+	e.valuesMu.Unlock()
+}
+
 func (e *ExecutionContext) Set(key string, value any) {
 	e.valuesMu.Lock()
 	e.values[key] = value

@@ -284,7 +284,7 @@ func (e *Executor) executeFor(ctx context.Context, node *plan.Node, exec *core.E
 		if err := ctx.Err(); err != nil {
 			return classifyContextError(err)
 		}
-		exec.Set("item", item)
+		exec.SetLoopItem(item)
 		if err := e.execute(ctx, node.Children[bodyIndex], exec); err != nil {
 			return err
 		}
