@@ -2,6 +2,7 @@
 # editing, compilation, tests, and examples.
 FROM golang:1.22.12-bookworm
 
+ENV GOTOOLCHAIN=local
 ENV PATH=/usr/local/go/bin:/go/bin:${PATH}
 
 WORKDIR /app
