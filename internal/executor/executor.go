@@ -280,6 +280,18 @@ func (e *Executor) executeFor(ctx context.Context, node *plan.Node, exec *core.E
 	if len(items) > e.config.MaxIterations {
 		return fmt.Errorf("%w: got %d, limit %d", core.ErrLoopLimit, len(items), e.config.MaxIterations)
 	}
+	// A nested FOR shares the same "item" slot, so save the caller's active
+	// item before iterating and restore it once this loop (and any loop nested
+	// within the body) returns. This keeps the outer body reading its own item
+	// after the inner loop has finished.
+	prevItem, hasPrevItem := exec.LoopItem()
+	defer func() {
+		if hasPrevItem {
+			exec.SetLoopItem(prevItem)
+		} else {
+			exec.ClearLoopItem()
+		}
+	}()
 	for _, item := range items {
 		if err := ctx.Err(); err != nil {
 			return classifyContextError(err)

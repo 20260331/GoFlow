@@ -108,6 +108,10 @@ func (e *ExecutionContext) Input() any { return e.input }
 // dedicated hook so nested loops can preserve their caller's item.
 func (e *ExecutionContext) SetLoopItem(value any) { e.Set("item", value) }
 
+// LoopItem returns the active FOR item, if any. A nested FOR uses this to
+// capture its caller's item and restore it once the inner loop finishes.
+func (e *ExecutionContext) LoopItem() (any, bool) { return e.Get("item") }
+
 func (e *ExecutionContext) ClearLoopItem() {
 	e.valuesMu.Lock()
 	delete(e.values, "item")
