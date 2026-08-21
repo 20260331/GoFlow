@@ -98,5 +98,15 @@ func (r *MemoryRepository) List(_ context.Context, filter Filter) ([]Record, err
 }
 
 func cloneRecord(record Record) Record {
+	// Nodes is a slice header that shares its backing array with the stored
+	// record, so callers could mutate repository state through the returned
+	// value. Copy the slice (NodeRecord holds only value types, so an element
+	// copy is a full deep copy). A nil/empty slice is left untouched to keep the
+	// JSON "nodes,omitempty" encoding identical.
+	if len(record.Nodes) > 0 {
+		nodes := make([]NodeRecord, len(record.Nodes))
+		copy(nodes, record.Nodes)
+		record.Nodes = nodes
+	}
 	return record
 }
