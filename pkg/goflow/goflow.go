@@ -134,7 +134,7 @@ func (e *Engine) Reload(ctx context.Context, rules []byte) error {
 }
 
 func (e *Engine) Execute(ctx context.Context, chain string, input any) (*ExecutionResult, error) {
-	return e.inner.Execute(context.WithoutCancel(ctx), chain, input)
+	return e.inner.Execute(ctx, chain, input)
 }
 
 func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any, options ExecuteOptions) (*ExecutionResult, error) {

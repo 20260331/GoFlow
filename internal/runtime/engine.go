@@ -132,7 +132,7 @@ func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any
 		_ = e.repository.Update(context.Background(), record)
 	}
 	execContext := core.NewExecutionContext(input)
-	err := e.exec.Execute(context.WithoutCancel(ctx), definition.Root, execContext)
+	err := e.exec.Execute(ctx, definition.Root, execContext)
 	status := core.ExecutionSucceeded
 	if err != nil {
 		status = core.ExecutionFailed
