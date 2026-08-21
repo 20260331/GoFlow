@@ -98,6 +98,5 @@ func (r *MemoryRepository) List(_ context.Context, filter Filter) ([]Record, err
 }
 
 func cloneRecord(record Record) Record {
-	record.Nodes = append([]NodeRecord(nil), record.Nodes...)
 	return record
 }

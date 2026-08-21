@@ -68,7 +68,7 @@ func (r *FileRepository) Get(_ context.Context, id string) (Record, error) {
 	if !ok {
 		return Record{}, ErrNotFound
 	}
-	return cloneRecord(item), nil
+	return item, nil
 }
 
 func (r *FileRepository) Update(_ context.Context, record Record) error {
