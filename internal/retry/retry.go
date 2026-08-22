@@ -36,7 +36,12 @@ func (p Policy) Wait(ctx context.Context, attempt int) error {
 	}
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
-	// BUG(005): cancellation is observed only after the backoff has elapsed.
-	<-timer.C
-	return nil
+	// Observe cancellation while waiting so a context cancel during the
+	// backoff ends the wait immediately instead of running out the timer.
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

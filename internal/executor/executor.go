@@ -188,6 +188,12 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 				err = classifyContextError(waitErr)
 				break
 			}
+			// Re-check after the timer fires so cancellation cannot race with
+			// starting the next attempt.
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				err = classifyContextError(ctxErr)
+				break
+			}
 		}
 	}
 	ended := time.Now()
