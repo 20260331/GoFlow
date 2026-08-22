@@ -246,6 +246,58 @@ func TestExecutionFileIdempotency(t *testing.T) {
 	}
 }
 
+func TestBug007_ExecutionRecordReadsAreIndependentSnapshots(t *testing.T) {
+	tests := []struct {
+		name  string
+		store goflow.ExecutionRepository
+	}{
+		{name: "memory", store: goflow.NewMemoryExecutionRepository()},
+	}
+	path := t.TempDir() + "/executions.json"
+	fileStore, err := goflow.OpenExecutionFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests = append(tests, struct {
+		name  string
+		store goflow.ExecutionRepository
+	}{name: "file", store: fileStore})
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			registry := newRegistry(testNode{name: "finish", output: "ok"})
+			engine, err := goflow.New(goflow.Config{
+				Registry:            registry,
+				Rules:               []byte(`chain flow { finish }`),
+				ExecutionRepository: tt.store,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			first, err := engine.Execute(context.Background(), "flow", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			record, err := engine.GetExecution(context.Background(), first.ExecutionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(record.Nodes) != 1 {
+				t.Fatalf("nodes = %#v", record.Nodes)
+			}
+			record.Nodes[0].Node = "tampered"
+
+			again, err := engine.GetExecution(context.Background(), first.ExecutionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if again.Nodes[0].Node != "finish" {
+				t.Fatalf("stored node was mutated through read result: %#v", again.Nodes)
+			}
+		})
+	}
+}
+
 type flakyNode struct {
 	attempts *int
 	mu       *sync.Mutex

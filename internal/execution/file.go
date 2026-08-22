@@ -68,7 +68,7 @@ func (r *FileRepository) Get(_ context.Context, id string) (Record, error) {
 	if !ok {
 		return Record{}, ErrNotFound
 	}
-	return cloneRecord(item), nil
+	return item, nil
 }
 
 func (r *FileRepository) Update(_ context.Context, record Record) error {
@@ -100,7 +100,7 @@ func (r *FileRepository) FindByIdempotency(_ context.Context, chain, key string)
 	defer r.mu.RUnlock()
 	for _, item := range r.records {
 		if item.Chain == chain && item.IdempotencyKey == key {
-			return cloneRecord(item), nil
+			return item, nil
 		}
 	}
 	return Record{}, ErrNotFound

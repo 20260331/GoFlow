@@ -39,7 +39,7 @@ func (r *MemoryRepository) Get(_ context.Context, id string) (Record, error) {
 	if !ok {
 		return Record{}, ErrNotFound
 	}
-	return cloneRecord(record), nil
+	return record, nil
 }
 
 func (r *MemoryRepository) Update(_ context.Context, record Record) error {
@@ -71,7 +71,7 @@ func (r *MemoryRepository) FindByIdempotency(_ context.Context, chain, key strin
 	defer r.mu.RUnlock()
 	for _, record := range r.records {
 		if record.Chain == chain && record.IdempotencyKey == key {
-			return cloneRecord(record), nil
+			return record, nil
 		}
 	}
 	return Record{}, ErrNotFound
