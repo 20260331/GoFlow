@@ -113,7 +113,7 @@ func (r *FileRepository) GetVersion(_ context.Context, name string, number int) 
 	defer r.mu.RUnlock()
 	for _, version := range r.data.Versions[name] {
 		if version.Version == number {
-			return version, nil
+			return snapshotVersion(version), nil
 		}
 	}
 	return versioning.RuleVersion{}, versioning.ErrVersionNotFound
@@ -122,9 +122,18 @@ func (r *FileRepository) GetVersion(_ context.Context, name string, number int) 
 func (r *FileRepository) ListVersions(_ context.Context, name string) ([]versioning.RuleVersion, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	result := append([]versioning.RuleVersion(nil), r.data.Versions[name]...)
+	result := make([]versioning.RuleVersion, 0, len(r.data.Versions[name]))
+	for _, version := range r.data.Versions[name] {
+		result = append(result, snapshotVersion(version))
+	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Version > result[j].Version })
 	return result, nil
+}
+
+func snapshotVersion(version versioning.RuleVersion) versioning.RuleVersion {
+	// Keep the record copy cheap; callers must not mutate repository-owned bytes.
+	version.Content = append(version.Content[:0], version.Content...)
+	return version
 }
 
 func (r *FileRepository) UpdateVersionStatus(_ context.Context, name string, number int, status versioning.Status) error {

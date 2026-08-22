@@ -68,7 +68,7 @@ func (r *MemoryRepository) GetVersion(_ context.Context, name string, number int
 	defer r.mu.RUnlock()
 	for _, version := range r.versions[name] {
 		if version.Version == number {
-			return version, nil
+			return snapshotVersion(version), nil
 		}
 	}
 	return RuleVersion{}, ErrVersionNotFound
@@ -77,9 +77,18 @@ func (r *MemoryRepository) GetVersion(_ context.Context, name string, number int
 func (r *MemoryRepository) ListVersions(_ context.Context, name string) ([]RuleVersion, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	result := append([]RuleVersion(nil), r.versions[name]...)
+	result := make([]RuleVersion, 0, len(r.versions[name]))
+	for _, version := range r.versions[name] {
+		result = append(result, snapshotVersion(version))
+	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Version > result[j].Version })
 	return result, nil
+}
+
+func snapshotVersion(version RuleVersion) RuleVersion {
+	// Keep the record copy cheap; callers must not mutate repository-owned bytes.
+	version.Content = append(version.Content[:0], version.Content...)
+	return version
 }
 
 func (r *MemoryRepository) UpdateVersionStatus(_ context.Context, name string, number int, status Status) error {
