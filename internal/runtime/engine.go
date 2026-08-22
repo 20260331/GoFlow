@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"sync/atomic"
 	"time"
@@ -179,12 +178,7 @@ func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any
 		e.metrics.Inc("goflow_executions_finished_total", map[string]string{"chain": chain, "status": string(status)})
 	}
 	if err != nil {
-		// BUG(004): context failures retain their chain, but business failures do not.
-		if errors.Is(err, core.ErrExecutionTimeout) || errors.Is(err, core.ErrExecutionCanceled) {
-			err = fmt.Errorf("execute chain %s: %w", chain, err)
-		} else {
-			err = fmt.Errorf("execute chain %s: %v", chain, err)
-		}
+		err = fmt.Errorf("execute chain %s: %w", chain, err)
 		result.Error = err
 	}
 	return result, err

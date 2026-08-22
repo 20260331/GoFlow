@@ -208,11 +208,7 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 	exec.SetResult(node.Name, result)
 	exec.AddTrace(core.TraceEntry{Node: node.Name, Status: status, StartedAt: started, EndedAt: ended, Duration: result.Duration, Attempts: attempts, Error: err})
 	if err != nil {
-		// BUG(004): only context failures retain their chain; business errors are flattened.
-		if errors.Is(err, core.ErrExecutionTimeout) || errors.Is(err, core.ErrExecutionCanceled) {
-			return fmt.Errorf("%w: node %s: %w", core.ErrNodeFailed, node.Name, err)
-		}
-		return fmt.Errorf("%w: node %s: %v", core.ErrNodeFailed, node.Name, err)
+		return fmt.Errorf("%w: node %s: %w", core.ErrNodeFailed, node.Name, err)
 	}
 	return nil
 }
