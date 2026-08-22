@@ -177,7 +177,9 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 		if err == nil {
 			break
 		}
-		if ctx.Err() != nil {
+		// BUG(005): cancellation after a business error is allowed to enter another retry.
+		if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+			errors.Is(err, core.ErrExecutionCanceled) || errors.Is(err, core.ErrExecutionTimeout)) {
 			err = classifyContextError(ctx.Err())
 			break
 		}
