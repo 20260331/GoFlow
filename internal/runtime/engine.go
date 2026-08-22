@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sync/atomic"
 	"time"
@@ -226,7 +227,11 @@ func resultFromRecord(record execution.Record) *core.ExecutionResult {
 	if record.Status == execution.Canceled {
 		status = core.ExecutionCanceled
 	}
-	return &core.ExecutionResult{ExecutionID: record.ID, Chain: record.Chain, Status: status, Output: record.Output, Context: core.NewExecutionContext(record.Input)}
+	var replayErr error
+	if record.Error != "" {
+		replayErr = errors.New(record.Error)
+	}
+	return &core.ExecutionResult{ExecutionID: record.ID, Chain: record.Chain, Status: status, Error: replayErr, Output: record.Output, Context: core.NewExecutionContext(record.Input)}
 }
 
 func (e *Engine) Close(ctx context.Context) error { return e.lifecycle.Close(ctx) }
