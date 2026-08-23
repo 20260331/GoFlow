@@ -41,7 +41,7 @@ func (c *Compiler) compileExpr(expr ast.Expr) (*plan.Node, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &plan.Node{Kind: plan.KindNode, Name: value.Name, Impl: node, Args: value.Args}, nil
+		return &plan.Node{Kind: plan.KindNode, Name: node.Name(), Impl: node, Args: value.Args}, nil
 	case ast.Call:
 		return c.compileCall(value)
 	default:

@@ -55,6 +55,7 @@ func (r *Registry) Resolve(name string) (Node, error) {
 		return nil, fmt.Errorf("resolve node %q: %w", name, ErrNodeNotFound)
 	}
 	node := factory()
+	// A typed nil pointer stored in a Node interface is not equal to nil.
 	if node == nil {
 		return nil, fmt.Errorf("resolve node %q: %w", name, ErrNilNode)
 	}

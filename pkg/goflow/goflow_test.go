@@ -281,3 +281,25 @@ func TestNodeRetryPolicy(t *testing.T) {
 		t.Fatalf("attempts = %d", attempts)
 	}
 }
+
+type nilNode struct{ name string }
+
+func (n *nilNode) Name() string                                          { return n.name }
+func (*nilNode) Execute(context.Context, *goflow.ExecutionContext) error { return nil }
+
+func TestTypedNilNodeFactoryIsRejected(t *testing.T) {
+	registry := goflow.NewRegistry()
+	var node *nilNode
+	if err := registry.Register("nilnode", func() goflow.Node { return node }); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			t.Fatalf("typed nil node caused panic during compilation: %v", recovered)
+		}
+	}()
+	_, err := goflow.New(goflow.Config{Registry: registry, Rules: []byte(`chain flow { nilnode }`)})
+	if !errors.Is(err, goflow.ErrNilNode) {
+		t.Fatalf("New error = %v, want ErrNilNode", err)
+	}
+}
