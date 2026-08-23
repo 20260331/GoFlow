@@ -57,7 +57,7 @@ func (r *FileRepository) Create(_ context.Context, record Record) error {
 			}
 		}
 	}
-	r.records[record.ID] = record
+	r.records[record.ID] = cloneRecord(record)
 	return r.persistLocked()
 }
 

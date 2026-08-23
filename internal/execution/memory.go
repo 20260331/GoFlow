@@ -28,7 +28,7 @@ func (r *MemoryRepository) Create(_ context.Context, record Record) error {
 	if _, exists := r.records[record.ID]; exists {
 		return ErrIdempotencyClaim
 	}
-	r.records[record.ID] = record
+	r.records[record.ID] = cloneRecord(record)
 	return nil
 }
 
