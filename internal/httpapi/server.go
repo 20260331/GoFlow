@@ -65,7 +65,8 @@ func (s *Server) executions(w http.ResponseWriter, r *http.Request) {
 		transport.Error(w, http.StatusBadRequest, "invalid_chain", errors.New("chain is required"))
 		return
 	}
-	id, err := s.Execution.Start(r.Context(), request.Chain, request.Input, request.IdempotencyKey)
+	executionContext := r.Context()
+	id, err := s.Execution.Start(executionContext, request.Chain, request.Input, request.IdempotencyKey)
 	if err != nil {
 		transport.Error(w, http.StatusInternalServerError, "start_failed", err)
 		return
