@@ -177,9 +177,16 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 		if err == nil {
 			break
 		}
-		if errors.Is(err, context.Canceled) {
-			// The node's cancellation is flattened before the runtime can classify it.
-			err = fmt.Errorf("node %s canceled: %v", node.Name, err)
+		// A node that proactively returns context.Canceled (or a wrapped form of
+		// it) must surface as an execution cancellation, not a plain node
+		// failure. Wrap it as ErrExecutionCanceled using %w so the chain is
+		// preserved and errors.Is(err, core.ErrExecutionCanceled) holds all the
+		// way up to the runtime. This only applies when the caller's own
+		// context is still live; when the caller already canceled or timed out
+		// the classification below takes over and keeps the existing
+		// timeout/canceled semantics intact.
+		if errors.Is(err, context.Canceled) && ctx.Err() == nil {
+			err = fmt.Errorf("node %s canceled: %w", node.Name, core.ErrExecutionCanceled)
 		}
 		if ctx.Err() != nil {
 			err = classifyContextError(ctx.Err())

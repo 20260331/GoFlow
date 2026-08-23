@@ -137,7 +137,11 @@ func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any
 	status := core.ExecutionSucceeded
 	if err != nil {
 		status = core.ExecutionFailed
-		if errors.Is(err, context.Canceled) || ctx.Err() != nil {
+		// A node that proactively returns context.Canceled is reclassified by the
+		// executor as core.ErrExecutionCanceled (with the chain preserved), so it
+		// surfaces here. The context.Canceled check and ctx.Err() check together
+		// preserve the existing caller-side timeout/canceled semantics.
+		if errors.Is(err, core.ErrExecutionCanceled) || errors.Is(err, context.Canceled) || ctx.Err() != nil {
 			status = core.ExecutionCanceled
 		}
 	}
