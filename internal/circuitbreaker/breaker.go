@@ -43,11 +43,10 @@ func (b *Breaker) Allow(now time.Time) error {
 	case Closed:
 		return nil
 	case Open:
-		if now.Sub(b.openedAt) < b.resetTimeout {
+		if !b.cooldownElapsed(now) {
 			return ErrOpen
 		}
-		b.state = HalfOpen
-		b.probeInFlight = true
+		b.enterHalfOpen()
 		return nil
 	case HalfOpen:
 		if b.probeInFlight {
@@ -71,9 +70,13 @@ func (b *Breaker) Success() {
 func (b *Breaker) Failure(now time.Time) {
 	b.mu.Lock()
 	b.probeInFlight = false
-	if b.state == HalfOpen || b.failures+1 >= b.failureLimit {
-		b.state = Open
-		b.openedAt = now
+	if b.state == HalfOpen {
+		b.reopen(b.openedAt)
+		b.mu.Unlock()
+		return
+	}
+	if b.failures+1 >= b.failureLimit {
+		b.reopen(now)
 	} else {
 		b.failures++
 	}
