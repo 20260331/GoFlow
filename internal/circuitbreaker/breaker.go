@@ -71,7 +71,9 @@ func (b *Breaker) Failure(now time.Time) {
 	b.mu.Lock()
 	b.probeInFlight = false
 	if b.state == HalfOpen {
-		b.reopen(b.openedAt)
+		// A half-open probe failed: re-open the breaker and restart the
+		// full cooldown from this failure, not from the original open.
+		b.reopen(now)
 		b.mu.Unlock()
 		return
 	}
