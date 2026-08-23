@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 	"time"
 )
@@ -55,11 +56,27 @@ func (r *Registry) Resolve(name string) (Node, error) {
 		return nil, fmt.Errorf("resolve node %q: %w", name, ErrNodeNotFound)
 	}
 	node := factory()
-	// A typed nil pointer stored in a Node interface is not equal to nil.
-	if node == nil {
+	// An untyped nil interface is caught by the == nil check below. A
+	// typed-nil Node — for example (*node)(nil) returned through the Node
+	// interface — is not equal to nil, so it must be detected via reflection.
+	// Otherwise it is stored and later dereferenced into a panic during rule
+	// compilation.
+	if node == nil || isNilNode(node) {
 		return nil, fmt.Errorf("resolve node %q: %w", name, ErrNilNode)
 	}
 	return node, nil
+}
+
+// isNilNode reports whether value is a typed nil stored inside the Node
+// interface, e.g. a nil pointer or a nil channel returned by a factory. The
+// plain interface==nil case is handled by the caller before reaching here.
+func isNilNode(node Node) bool {
+	v := reflect.ValueOf(node)
+	switch v.Kind() {
+	case reflect.Ptr, reflect.Map, reflect.Slice, reflect.Chan, reflect.Func, reflect.Interface, reflect.UnsafePointer:
+		return v.IsNil()
+	}
+	return false
 }
 
 func (r *Registry) Has(name string) bool {
