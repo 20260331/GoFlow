@@ -177,6 +177,10 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 		if err == nil {
 			break
 		}
+		if errors.Is(err, context.Canceled) {
+			// The node's cancellation is flattened before the runtime can classify it.
+			err = fmt.Errorf("node %s canceled: %v", node.Name, err)
+		}
 		if ctx.Err() != nil {
 			err = classifyContextError(ctx.Err())
 			break

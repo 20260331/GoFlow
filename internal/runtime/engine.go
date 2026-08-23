@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sync/atomic"
 	"time"
@@ -136,7 +137,7 @@ func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any
 	status := core.ExecutionSucceeded
 	if err != nil {
 		status = core.ExecutionFailed
-		if ctx.Err() != nil {
+		if errors.Is(err, context.Canceled) || ctx.Err() != nil {
 			status = core.ExecutionCanceled
 		}
 	}
