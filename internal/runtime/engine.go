@@ -191,14 +191,7 @@ func (e *Engine) FindExecutionByIdempotency(ctx context.Context, chain, key stri
 	if e.repository == nil || key == "" {
 		return execution.Record{}, execution.ErrNotFound
 	}
-	record, err := e.repository.FindByIdempotency(ctx, chain, key)
-	if err != nil {
-		return execution.Record{}, err
-	}
-	if record.Status == execution.Running {
-		return execution.Record{}, execution.ErrNotFound
-	}
-	return record, nil
+	return e.repository.FindByIdempotency(ctx, chain, key)
 }
 
 func (e *Engine) ListExecutions(ctx context.Context, filter execution.Filter) ([]execution.Record, error) {

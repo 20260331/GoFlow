@@ -23,7 +23,7 @@ func NewExecutionService(engine *goflow.Engine) *ExecutionService {
 }
 
 func (s *ExecutionService) Start(ctx context.Context, chain string, input any, idempotencyKey string) (string, error) {
-	if existing, err := s.Engine.FindExecutionByIdempotency(ctx, chain, idempotencyKey); err == nil && existing.Status != execution.Running {
+	if existing, err := s.Engine.FindExecutionByIdempotency(ctx, chain, idempotencyKey); err == nil {
 		return existing.ID, nil
 	}
 	id := newID()
