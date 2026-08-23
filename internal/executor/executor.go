@@ -182,7 +182,7 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 			break
 		}
 		if attempts < policy.MaxAttempts && policy.ShouldRetry(err) {
-			if waitErr := policy.Wait(context.Background(), attempts); waitErr != nil {
+			if waitErr := policy.Wait(ctx, attempts); waitErr != nil {
 				err = classifyContextError(waitErr)
 				break
 			}
