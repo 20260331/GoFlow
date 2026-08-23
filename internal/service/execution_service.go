@@ -23,6 +23,9 @@ func NewExecutionService(engine *goflow.Engine) *ExecutionService {
 }
 
 func (s *ExecutionService) Start(ctx context.Context, chain string, input any, idempotencyKey string) (string, error) {
+	if existing, err := s.Engine.FindExecutionByIdempotency(ctx, chain, idempotencyKey); err == nil && existing.Status != execution.Running {
+		return existing.ID, nil
+	}
 	id := newID()
 	// A request only starts the execution; its lifetime must not be tied to the
 	// HTTP connection that created it.

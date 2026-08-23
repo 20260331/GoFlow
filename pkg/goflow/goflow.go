@@ -145,6 +145,10 @@ func (e *Engine) GetExecution(ctx context.Context, id string) (ExecutionRecord, 
 	return e.inner.GetExecution(ctx, id)
 }
 
+func (e *Engine) FindExecutionByIdempotency(ctx context.Context, chain, key string) (ExecutionRecord, error) {
+	return e.inner.FindExecutionByIdempotency(ctx, chain, key)
+}
+
 func (e *Engine) ListExecutions(ctx context.Context, filter ExecutionFilter) ([]ExecutionRecord, error) {
 	return e.inner.ListExecutions(ctx, filter)
 }
