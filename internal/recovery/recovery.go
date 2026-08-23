@@ -20,7 +20,7 @@ func (s Scanner) Scan(ctx context.Context) ([]execution.Record, error) {
 	now := time.Now().UTC()
 	result := make([]execution.Record, 0)
 	for _, record := range records {
-		if now.Sub(record.CreatedAt) >= s.StaleAfter {
+		if now.Sub(record.HeartbeatAt) >= s.StaleAfter {
 			result = append(result, record)
 		}
 	}
