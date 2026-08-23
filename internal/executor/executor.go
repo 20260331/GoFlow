@@ -170,7 +170,11 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 		}
 		exec.SetArguments(node.Name, arguments)
 		if parameterized, ok := node.Impl.(core.ParameterizedNode); ok {
-			err = parameterized.ExecuteWithArgs(ctx, exec, arguments)
+			callArguments := make(map[string]any, len(arguments))
+			for name, value := range arguments {
+				callArguments[name] = value
+			}
+			err = parameterized.ExecuteWithArgs(ctx, exec, callArguments)
 		} else {
 			err = node.Impl.Execute(ctx, exec)
 		}

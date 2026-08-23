@@ -119,7 +119,7 @@ func (e *ExecutionContext) Get(key string) (any, bool) {
 
 func (e *ExecutionContext) SetArguments(name string, arguments map[string]any) {
 	e.argsMu.Lock()
-	e.arguments[name] = cloneMap(arguments)
+	e.arguments[name] = arguments
 	e.argsMu.Unlock()
 }
 
