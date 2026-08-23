@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 	"time"
 
@@ -168,12 +169,9 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 			err = argumentErr
 			break
 		}
-		exec.SetArguments(node.Name, arguments)
+		exec.SetArguments(node.Name, snapshotArguments(arguments))
 		if parameterized, ok := node.Impl.(core.ParameterizedNode); ok {
-			callArguments := make(map[string]any, len(arguments))
-			for name, value := range arguments {
-				callArguments[name] = value
-			}
+			callArguments := snapshotArguments(arguments)
 			err = parameterized.ExecuteWithArgs(ctx, exec, callArguments)
 		} else {
 			err = node.Impl.Execute(ctx, exec)
@@ -306,6 +304,56 @@ func evaluateArguments(arguments map[string]ast.Expr, exec *core.ExecutionContex
 		result[name] = value
 	}
 	return result, nil
+}
+
+// snapshotArguments returns a deep copy of arguments. The executor stores one copy as the
+// node's historical arguments, frozen at call time, and passes another independent copy to
+// a ParameterizedNode. This lets a node mutate its arguments (and the nested maps or slices
+// reachable through them) without touching the caller's input or the stored snapshot.
+func snapshotArguments(arguments map[string]any) map[string]any {
+	result := make(map[string]any, len(arguments))
+	for name, value := range arguments {
+		result[name] = cloneValue(value)
+	}
+	return result
+}
+
+// cloneValue returns a deep copy of value for the generic trees the evaluator produces and
+// inputs carry: maps, slices, arrays, and pointers are duplicated so callers cannot mutate
+// the original through nested references. Immutable scalars (strings, numbers, bools, nil,
+// and other value types such as time.Time) are returned as-is.
+func cloneValue(value any) any {
+	if value == nil {
+		return nil
+	}
+	rv := reflect.ValueOf(value)
+	switch rv.Kind() {
+	case reflect.Map:
+		result := reflect.MakeMapWithSize(rv.Type(), rv.Len())
+		iter := rv.MapRange()
+		for iter.Next() {
+			result.SetMapIndex(iter.Key(), reflect.ValueOf(cloneValue(iter.Value().Interface())))
+		}
+		return result.Interface()
+	case reflect.Slice, reflect.Array:
+		if rv.Kind() == reflect.Slice && rv.IsNil() {
+			return nil
+		}
+		result := reflect.MakeSlice(rv.Type(), rv.Len(), rv.Len())
+		for i := 0; i < rv.Len(); i++ {
+			result.Index(i).Set(reflect.ValueOf(cloneValue(rv.Index(i).Interface())))
+		}
+		return result.Interface()
+	case reflect.Pointer:
+		if rv.IsNil() {
+			return value
+		}
+		cloned := reflect.New(rv.Elem().Type())
+		cloned.Elem().Set(reflect.ValueOf(cloneValue(rv.Elem().Interface())))
+		return cloned.Interface()
+	default:
+		return value
+	}
 }
 
 func toSlice(value any) ([]any, bool) {
