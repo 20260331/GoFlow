@@ -231,6 +231,9 @@ func resultFromRecord(record execution.Record) *core.ExecutionResult {
 
 func (e *Engine) Close(ctx context.Context) error { return e.lifecycle.Close(ctx) }
 
+// Closed reports whether Close has started rejecting new executions.
+func (e *Engine) Closed() bool { return e.lifecycle.Closed() }
+
 func (e *Engine) compile(rules []byte) (*plan.Plan, error) {
 	doc, err := parser.Parse(string(rules))
 	if err != nil {

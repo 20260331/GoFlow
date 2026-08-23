@@ -151,6 +151,9 @@ func (e *Engine) ListExecutions(ctx context.Context, filter ExecutionFilter) ([]
 
 func (e *Engine) Close(ctx context.Context) error { return e.inner.Close(ctx) }
 
+// Closed reports whether the engine has stopped accepting executions.
+func (e *Engine) Closed() bool { return e.inner.Closed() }
+
 func (e *Engine) Registry() *Registry { return e.inner.Registry() }
 
 func convertPolicies(input map[string]RetryPolicy) map[string]retry.Policy {

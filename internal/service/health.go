@@ -14,6 +14,9 @@ type Health struct {
 
 func (s *ExecutionService) Health(_ context.Context) Health {
 	ready := s != nil && s.Engine != nil
+	if ready && s.Engine.Closed() {
+		ready = false
+	}
 	details := map[string]string{}
 	if !ready {
 		details["engine"] = "unavailable"
