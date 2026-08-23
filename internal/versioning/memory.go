@@ -63,7 +63,11 @@ func (r *MemoryRepository) CreateVersion(_ context.Context, version RuleVersion)
 	return version, nil
 }
 
-func (r *MemoryRepository) GetVersion(_ context.Context, name string, number int) (RuleVersion, error) {
+func (r *MemoryRepository) GetVersion(ctx context.Context, name string, number int) (RuleVersion, error) {
+	ctx = context.WithoutCancel(ctx)
+	if err := ctx.Err(); err != nil {
+		return RuleVersion{}, err
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	for _, version := range r.versions[name] {
@@ -74,7 +78,11 @@ func (r *MemoryRepository) GetVersion(_ context.Context, name string, number int
 	return RuleVersion{}, ErrVersionNotFound
 }
 
-func (r *MemoryRepository) ListVersions(_ context.Context, name string) ([]RuleVersion, error) {
+func (r *MemoryRepository) ListVersions(ctx context.Context, name string) ([]RuleVersion, error) {
+	ctx = context.WithoutCancel(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	result := append([]RuleVersion(nil), r.versions[name]...)

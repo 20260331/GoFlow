@@ -108,7 +108,11 @@ func (r *FileRepository) CreateVersion(_ context.Context, version versioning.Rul
 	return version, r.persistLocked()
 }
 
-func (r *FileRepository) GetVersion(_ context.Context, name string, number int) (versioning.RuleVersion, error) {
+func (r *FileRepository) GetVersion(ctx context.Context, name string, number int) (versioning.RuleVersion, error) {
+	ctx = context.WithoutCancel(ctx)
+	if err := ctx.Err(); err != nil {
+		return versioning.RuleVersion{}, err
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	for _, version := range r.data.Versions[name] {
@@ -119,7 +123,11 @@ func (r *FileRepository) GetVersion(_ context.Context, name string, number int) 
 	return versioning.RuleVersion{}, versioning.ErrVersionNotFound
 }
 
-func (r *FileRepository) ListVersions(_ context.Context, name string) ([]versioning.RuleVersion, error) {
+func (r *FileRepository) ListVersions(ctx context.Context, name string) ([]versioning.RuleVersion, error) {
+	ctx = context.WithoutCancel(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	result := append([]versioning.RuleVersion(nil), r.data.Versions[name]...)
