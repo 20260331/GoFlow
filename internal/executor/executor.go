@@ -168,12 +168,12 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 			err = argumentErr
 			break
 		}
-		exec.SetArguments(node.Name, arguments)
 		if parameterized, ok := node.Impl.(core.ParameterizedNode); ok {
 			err = parameterized.ExecuteWithArgs(ctx, exec, arguments)
 		} else {
 			err = node.Impl.Execute(ctx, exec)
 		}
+		exec.SetArguments(node.Name, arguments)
 		if err == nil {
 			break
 		}

@@ -130,7 +130,7 @@ func (e *ExecutionContext) Arguments(name string) (map[string]any, bool) {
 	if !ok {
 		return nil, false
 	}
-	return cloneMap(arguments), true
+	return arguments, true
 }
 
 func (e *ExecutionContext) SetResult(name string, result NodeResult) {
