@@ -36,10 +36,6 @@ func (p Policy) Wait(ctx context.Context, attempt int) error {
 	}
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
-	select {
-	case <-timer.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	<-timer.C
+	return nil
 }
