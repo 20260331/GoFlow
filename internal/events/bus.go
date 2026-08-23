@@ -52,7 +52,6 @@ func (b *Bus) Publish(event Event) {
 	if event.OccurredAt.IsZero() {
 		event.OccurredAt = time.Now().UTC()
 	}
-	event = cloneEvent(event)
 	b.mu.RLock()
 	handlers := make([]Handler, 0, len(b.handlers))
 	for _, handler := range b.handlers {
@@ -60,11 +59,21 @@ func (b *Bus) Publish(event Event) {
 	}
 	b.mu.RUnlock()
 	for _, handler := range handlers {
-		func() { defer func() { _ = recover() }(); handler(event) }()
+		func() { defer func() { _ = recover() }(); handler(cloneEvent(event)) }()
 	}
 }
 
-func cloneEvent(event Event) Event { return event }
+func cloneEvent(event Event) Event {
+	if event.Attributes == nil {
+		return event
+	}
+	copied := make(map[string]string, len(event.Attributes))
+	for k, v := range event.Attributes {
+		copied[k] = v
+	}
+	event.Attributes = copied
+	return event
+}
 
 var eventSequence uint64
 

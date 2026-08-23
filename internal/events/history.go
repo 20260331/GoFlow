@@ -30,6 +30,8 @@ func (h *History) List() []Event {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	result := make([]Event, len(h.events))
-	copy(result, h.events)
+	for i, event := range h.events {
+		result[i] = cloneEvent(event)
+	}
 	return result
 }
