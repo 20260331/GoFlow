@@ -78,7 +78,7 @@ func (r *MemoryRepository) ListVersions(_ context.Context, name string) ([]RuleV
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	result := append([]RuleVersion(nil), r.versions[name]...)
-	sort.Slice(result, func(i, j int) bool { return result[i].Version < result[j].Version })
+	sort.Slice(result, func(i, j int) bool { return result[i].Version > result[j].Version })
 	return result, nil
 }
 

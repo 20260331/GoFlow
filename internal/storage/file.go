@@ -123,7 +123,7 @@ func (r *FileRepository) ListVersions(_ context.Context, name string) ([]version
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	result := append([]versioning.RuleVersion(nil), r.data.Versions[name]...)
-	sort.Slice(result, func(i, j int) bool { return result[i].Version < result[j].Version })
+	sort.Slice(result, func(i, j int) bool { return result[i].Version > result[j].Version })
 	return result, nil
 }
 
