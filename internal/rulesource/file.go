@@ -34,10 +34,10 @@ func (s FileSource) Watch(ctx context.Context, interval time.Duration, onChange 
 			if err != nil {
 				return err
 			}
-			if err := onChange(content); err != nil {
-				return err
-			}
 			lastMod, lastSize = info.ModTime(), info.Size()
+			if err := onChange(content); err != nil {
+				continue
+			}
 		}
 	}
 }

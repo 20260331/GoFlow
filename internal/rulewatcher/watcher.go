@@ -21,9 +21,15 @@ func New(source rulesource.FileSource, interval time.Duration) *Watcher {
 
 func (w *Watcher) Run(ctx context.Context, reload func([]byte) error) error {
 	err := w.source.Watch(ctx, w.interval, func(content []byte) error {
-		err := reload(content)
+		if reloadErr := reload(content); reloadErr != nil {
+			w.mu.Lock()
+			w.lastErr = reloadErr
+			w.mu.Unlock()
+			// Keep watching after a transient reload failure.
+			return nil
+		}
 		w.mu.Lock()
-		w.lastErr = err
+		w.lastErr = nil
 		w.mu.Unlock()
 		return nil
 	})
