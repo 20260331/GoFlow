@@ -32,7 +32,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
 		if s.Execution == nil || !s.Execution.Health(r.Context()).Ready {
-			transport.Error(w, http.StatusInternalServerError, "not_ready", errors.New("execution service is unavailable"))
+			transport.Error(w, http.StatusServiceUnavailable, "not_ready", errors.New("execution service is unavailable"))
 			return
 		}
 		transport.JSON(w, http.StatusOK, map[string]string{"status": "ready"})

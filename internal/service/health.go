@@ -14,14 +14,13 @@ type Health struct {
 
 func (s *ExecutionService) Health(_ context.Context) Health {
 	ready := s != nil && s.Engine != nil
+	engine := "available"
 	if ready && s.Engine.Closed() {
 		ready = false
+		engine = "closed"
+	} else if !ready {
+		engine = "unavailable"
 	}
-	details := map[string]string{}
-	if !ready {
-		details["engine"] = "unavailable"
-	} else {
-		details["engine"] = "available"
-	}
+	details := map[string]string{"engine": engine}
 	return Health{Name: "goflow", Ready: ready, CheckedAt: time.Now().UTC(), Details: details}
 }
