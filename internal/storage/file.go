@@ -131,8 +131,12 @@ func (r *FileRepository) ListVersions(_ context.Context, name string) ([]version
 }
 
 func snapshotVersion(version versioning.RuleVersion) versioning.RuleVersion {
-	// Keep the record copy cheap; callers must not mutate repository-owned bytes.
-	version.Content = append(version.Content[:0], version.Content...)
+	// Copy Content into a fresh backing array so callers cannot mutate the
+	// bytes owned by the repository through the returned value. This keeps
+	// GetVersion and ListVersions isolated from each other and from internal
+	// storage, even across calls and repository reopenings. A nil/empty
+	// Content stays nil/empty.
+	version.Content = append([]byte(nil), version.Content...)
 	return version
 }
 
