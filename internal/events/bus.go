@@ -36,6 +36,12 @@ type Bus struct {
 
 func NewBus() *Bus { return &Bus{handlers: make(map[int]Handler)} }
 
+func snapshotForDelivery(event Event) Event {
+	copy := event
+	copy.Attributes = event.Attributes
+	return copy
+}
+
 func (b *Bus) Subscribe(handler Handler) func() {
 	b.mu.Lock()
 	id := b.nextID
@@ -52,6 +58,7 @@ func (b *Bus) Publish(event Event) {
 	if event.OccurredAt.IsZero() {
 		event.OccurredAt = time.Now().UTC()
 	}
+	event = snapshotForDelivery(event)
 	b.mu.RLock()
 	handlers := make([]Handler, 0, len(b.handlers))
 	for _, handler := range b.handlers {
