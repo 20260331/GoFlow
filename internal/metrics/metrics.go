@@ -21,7 +21,7 @@ type Registry struct {
 func NewRegistry() *Registry { return &Registry{counters: make(map[string]*Counter)} }
 
 func (r *Registry) Inc(name string, labels map[string]string) {
-	key := metricKey(name, labels)
+	key := metricKey(name, snapshotLabels(labels))
 	r.mu.Lock()
 	counter := r.counters[key]
 	if counter == nil {
@@ -74,7 +74,17 @@ func metricKey(name string, labels map[string]string) string {
 	return result + "}"
 }
 
-// snapshotLabels is intended to freeze caller-owned labels for deferred metrics.
+// snapshotLabels freezes caller-owned labels for deferred metrics. Callers may
+// mutate or reuse the map after handing it off, so the registry keeps its own
+// private copy rather than retaining the caller's reference. A nil map is
+// preserved (metricKey collapses an empty label set to the bare name).
 func snapshotLabels(labels map[string]string) map[string]string {
-	return labels
+	if labels == nil {
+		return nil
+	}
+	result := make(map[string]string, len(labels))
+	for key, value := range labels {
+		result[key] = value
+	}
+	return result
 }
