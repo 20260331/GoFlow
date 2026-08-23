@@ -24,9 +24,9 @@ func NewExecutionService(engine *goflow.Engine) *ExecutionService {
 
 func (s *ExecutionService) Start(ctx context.Context, chain string, input any, idempotencyKey string) (string, error) {
 	id := newID()
-	// A request only starts the execution; its lifetime must not be tied to the
-	// HTTP connection that created it.
-	runContext, cancel := context.WithCancel(context.Background())
+	// Keep the request context so cancellation can stop work that the caller no
+	// longer needs.
+	runContext, cancel := context.WithCancel(ctx)
 	s.mu.Lock()
 	s.active[id] = cancel
 	s.mu.Unlock()
