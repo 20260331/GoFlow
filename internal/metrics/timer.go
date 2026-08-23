@@ -10,7 +10,7 @@ type Timer struct {
 }
 
 func (r *Registry) StartTimer(name string, labels map[string]string) *Timer {
-	return &Timer{registry: r, name: name, labels: labels, started: time.Now()}
+	return &Timer{registry: r, name: name, labels: snapshotLabels(labels), started: time.Now()}
 }
 
 func (t *Timer) Observe() time.Duration {

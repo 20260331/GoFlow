@@ -73,3 +73,8 @@ func metricKey(name string, labels map[string]string) string {
 	}
 	return result + "}"
 }
+
+// snapshotLabels is intended to freeze caller-owned labels for deferred metrics.
+func snapshotLabels(labels map[string]string) map[string]string {
+	return labels
+}
