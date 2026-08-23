@@ -36,10 +36,20 @@ type Bus struct {
 
 func NewBus() *Bus { return &Bus{handlers: make(map[int]Handler)} }
 
-func snapshotForDelivery(event Event) Event {
-	copy := event
-	copy.Attributes = event.Attributes
-	return copy
+// cloneAttributes returns a new map holding a copy of attrs, or nil when attrs
+// is nil. Each clone is independent: mutating it never touches the source map
+// or any other clone. Returning nil for a nil source preserves the Event zero
+// value and its "omitempty" JSON encoding, so nil and empty attributes stay
+// panic-free and semantically unchanged.
+func cloneAttributes(attrs map[string]string) map[string]string {
+	if attrs == nil {
+		return nil
+	}
+	clone := make(map[string]string, len(attrs))
+	for k, v := range attrs {
+		clone[k] = v
+	}
+	return clone
 }
 
 func (b *Bus) Subscribe(handler Handler) func() {
@@ -58,7 +68,6 @@ func (b *Bus) Publish(event Event) {
 	if event.OccurredAt.IsZero() {
 		event.OccurredAt = time.Now().UTC()
 	}
-	event = snapshotForDelivery(event)
 	b.mu.RLock()
 	handlers := make([]Handler, 0, len(b.handlers))
 	for _, handler := range b.handlers {
@@ -66,7 +75,9 @@ func (b *Bus) Publish(event Event) {
 	}
 	b.mu.RUnlock()
 	for _, handler := range handlers {
-		func() { defer func() { _ = recover() }(); handler(event) }()
+		delivered := event
+		delivered.Attributes = cloneAttributes(event.Attributes)
+		func() { defer func() { _ = recover() }(); handler(delivered) }()
 	}
 }
 
