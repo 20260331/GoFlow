@@ -109,7 +109,6 @@ func (r *FileRepository) CreateVersion(_ context.Context, version versioning.Rul
 }
 
 func (r *FileRepository) GetVersion(ctx context.Context, name string, number int) (versioning.RuleVersion, error) {
-	ctx = context.WithoutCancel(ctx)
 	if err := ctx.Err(); err != nil {
 		return versioning.RuleVersion{}, err
 	}
@@ -124,7 +123,6 @@ func (r *FileRepository) GetVersion(ctx context.Context, name string, number int
 }
 
 func (r *FileRepository) ListVersions(ctx context.Context, name string) ([]versioning.RuleVersion, error) {
-	ctx = context.WithoutCancel(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

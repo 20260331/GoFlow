@@ -64,7 +64,6 @@ func (r *MemoryRepository) CreateVersion(_ context.Context, version RuleVersion)
 }
 
 func (r *MemoryRepository) GetVersion(ctx context.Context, name string, number int) (RuleVersion, error) {
-	ctx = context.WithoutCancel(ctx)
 	if err := ctx.Err(); err != nil {
 		return RuleVersion{}, err
 	}
@@ -79,7 +78,6 @@ func (r *MemoryRepository) GetVersion(ctx context.Context, name string, number i
 }
 
 func (r *MemoryRepository) ListVersions(ctx context.Context, name string) ([]RuleVersion, error) {
-	ctx = context.WithoutCancel(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
