@@ -130,7 +130,8 @@ func (e *ExecutionContext) Arguments(name string) (map[string]any, bool) {
 	if !ok {
 		return nil, false
 	}
-	return arguments, true
+	// Return a defensive copy so callers cannot mutate the saved snapshot.
+	return cloneMap(arguments), true
 }
 
 func (e *ExecutionContext) SetResult(name string, result NodeResult) {

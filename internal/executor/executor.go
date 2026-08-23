@@ -168,12 +168,16 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 			err = argumentErr
 			break
 		}
+		// Snapshot the evaluated arguments before handing them to the node.
+		// Parameterized nodes may mutate the map they receive; snapshotting here
+		// ensures the saved arguments reflect what the rule evaluated, not what the
+		// node left behind, so later nodes read the original values.
+		exec.SetArguments(node.Name, arguments)
 		if parameterized, ok := node.Impl.(core.ParameterizedNode); ok {
 			err = parameterized.ExecuteWithArgs(ctx, exec, arguments)
 		} else {
 			err = node.Impl.Execute(ctx, exec)
 		}
-		exec.SetArguments(node.Name, arguments)
 		if err == nil {
 			break
 		}
