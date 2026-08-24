@@ -53,12 +53,8 @@ func (b *Bus) Publish(event Event) {
 		event.OccurredAt = time.Now().UTC()
 	}
 	b.mu.RLock()
-	handlers := make([]Handler, 0, len(b.handlers))
+	defer b.mu.RUnlock()
 	for _, handler := range b.handlers {
-		handlers = append(handlers, handler)
-	}
-	b.mu.RUnlock()
-	for _, handler := range handlers {
 		func() { defer func() { _ = recover() }(); handler(event) }()
 	}
 }

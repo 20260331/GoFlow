@@ -151,6 +151,9 @@ func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any
 			}
 		}
 	}
+	if e.events != nil {
+		e.events.Publish(events.Event{Type: events.ExecutionFinished, ExecutionID: executionID, Chain: chain, Attributes: map[string]string{"status": string(status)}})
+	}
 	if e.repository != nil {
 		if record, findErr := e.repository.Get(context.Background(), executionID); findErr == nil {
 			record.Status = executionStatus(status)
@@ -170,9 +173,6 @@ func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any
 				_ = e.repository.AppendNode(context.Background(), executionID, execution.NodeRecord{Node: entry.Node, Status: nodeStatus, Attempts: entry.Attempts, Duration: entry.Duration, StartedAt: entry.StartedAt, EndedAt: entry.EndedAt, Error: errorString(entry.Error)})
 			}
 		}
-	}
-	if e.events != nil {
-		e.events.Publish(events.Event{Type: events.ExecutionFinished, ExecutionID: executionID, Chain: chain, Attributes: map[string]string{"status": string(status)}})
 	}
 	if e.metrics != nil {
 		e.metrics.Inc("goflow_executions_finished_total", map[string]string{"chain": chain, "status": string(status)})
