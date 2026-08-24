@@ -163,34 +163,44 @@ func TestCancellation(t *testing.T) {
 	}
 }
 
-type canceledNode struct{}
+type canceledNode struct{ err error }
 
-func (canceledNode) Name() string { return "canceled" }
-func (canceledNode) Execute(context.Context, *goflow.ExecutionContext) error {
-	return context.Canceled
-}
+func (canceledNode) Name() string                                              { return "canceled" }
+func (n canceledNode) Execute(context.Context, *goflow.ExecutionContext) error { return n.err }
 
 func TestNodeCancellationPreservesContextCauseAndExecutionStatus(t *testing.T) {
-	registry := goflow.NewRegistry()
-	if err := registry.Register("canceled", func() goflow.Node { return canceledNode{} }); err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name         string
+		nodeErr      error
+		executionErr error
+	}{
+		{name: "canceled", nodeErr: context.Canceled, executionErr: goflow.ErrExecutionCanceled},
+		{name: "deadline", nodeErr: context.DeadlineExceeded, executionErr: goflow.ErrExecutionTimeout},
 	}
-	engine, err := goflow.New(goflow.Config{Registry: registry, Rules: []byte(`chain flow { canceled }`)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := engine.Execute(context.Background(), "flow", nil)
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("error does not preserve context cancellation: %v", err)
-	}
-	if !errors.Is(err, goflow.ErrExecutionCanceled) {
-		t.Fatalf("error does not report execution cancellation: %v", err)
-	}
-	if result.Status != goflow.ExecutionCanceled {
-		t.Fatalf("execution status = %s, want %s", result.Status, goflow.ExecutionCanceled)
-	}
-	if len(result.Trace) != 1 || result.Trace[0].Status != goflow.NodeCanceled {
-		t.Fatalf("trace = %#v, want one canceled node", result.Trace)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			registry := goflow.NewRegistry()
+			if err := registry.Register("canceled", func() goflow.Node { return canceledNode{err: tt.nodeErr} }); err != nil {
+				t.Fatal(err)
+			}
+			engine, err := goflow.New(goflow.Config{Registry: registry, Rules: []byte(`chain flow { canceled }`)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := engine.Execute(context.Background(), "flow", nil)
+			if !errors.Is(err, tt.nodeErr) {
+				t.Fatalf("error does not preserve context cause: %v", err)
+			}
+			if !errors.Is(err, tt.executionErr) {
+				t.Fatalf("error does not report execution cancellation: %v", err)
+			}
+			if result.Status != goflow.ExecutionCanceled {
+				t.Fatalf("execution status = %s, want %s", result.Status, goflow.ExecutionCanceled)
+			}
+			if len(result.Trace) != 1 || result.Trace[0].Status != goflow.NodeCanceled {
+				t.Fatalf("trace = %#v, want one canceled node", result.Trace)
+			}
+		})
 	}
 }
 
