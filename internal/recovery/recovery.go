@@ -33,6 +33,9 @@ func (s Scanner) PauseStale(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	for _, record := range records {
+		if record.Status != execution.Running {
+			continue
+		}
 		record.Status = execution.Paused
 		record.Error = "paused by recovery scanner"
 		if err := s.Repository.Update(ctx, record); err != nil {

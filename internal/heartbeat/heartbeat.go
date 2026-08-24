@@ -44,6 +44,9 @@ func (m Monitor) scan(ctx context.Context, staleAfter time.Duration) error {
 	now := time.Now().UTC()
 	for _, record := range records {
 		if now.Sub(record.HeartbeatAt) > staleAfter {
+			if record.Status != execution.Running {
+				continue
+			}
 			record.Status = execution.Paused
 			record.Error = "heartbeat expired"
 			if err := m.Repository.Update(ctx, record); err != nil {
