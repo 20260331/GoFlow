@@ -162,6 +162,7 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 	started := time.Now()
 	var err error
 	attempts := 0
+	retryCtx := context.WithoutCancel(ctx)
 	for attempts = 1; attempts <= policy.MaxAttempts; attempts++ {
 		arguments, argumentErr := evaluateArguments(node.Args, exec)
 		if argumentErr != nil {
@@ -177,12 +178,16 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 		if err == nil {
 			break
 		}
-		if ctx.Err() != nil {
+		if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 			err = classifyContextError(ctx.Err())
 			break
 		}
+		if retryCtx.Err() != nil {
+			err = classifyContextError(retryCtx.Err())
+			break
+		}
 		if attempts < policy.MaxAttempts && policy.ShouldRetry(err) {
-			if waitErr := policy.Wait(ctx, attempts); waitErr != nil {
+			if waitErr := policy.Wait(retryCtx, attempts); waitErr != nil {
 				err = classifyContextError(waitErr)
 				break
 			}

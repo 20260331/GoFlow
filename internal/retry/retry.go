@@ -30,6 +30,7 @@ func (p Policy) ShouldRetry(err error) bool {
 }
 
 func (p Policy) Wait(ctx context.Context, attempt int) error {
+	ctx = context.WithoutCancel(ctx)
 	delay := backoff.Delay(p.Strategy, p.InitialDelay, p.MaxDelay, attempt)
 	if delay <= 0 {
 		return nil
