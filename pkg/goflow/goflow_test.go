@@ -3,6 +3,7 @@ package goflow_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"sort"
 	"sync"
@@ -320,5 +321,180 @@ func TestNodeRetryPolicy(t *testing.T) {
 	}
 	if attempts != 2 {
 		t.Fatalf("attempts = %d", attempts)
+	}
+}
+
+// nodeWithCallCount records how many times it ran and returns the configured
+// error after the first attempt.
+type nodeWithCallCount struct {
+	name     string
+	err      error
+	attempts *int
+	mu       *sync.Mutex
+}
+
+func (n nodeWithCallCount) Name() string { return n.name }
+func (n nodeWithCallCount) Execute(context.Context, *goflow.ExecutionContext) error {
+	n.mu.Lock()
+	*n.attempts++
+	n.mu.Unlock()
+	return n.err
+}
+
+// A context error surfaced by a node must not be retried: the engine should
+// propagate it as a cancellation while still being identifiable via both the
+// standard context cause and the GoFlow sentinel, and the node should be
+// recorded as canceled.
+func TestNodeContextErrorIsNotRetried(t *testing.T) {
+	tests := []struct {
+		name     string
+		err      error
+		sentinel error
+	}{
+		{name: "canceled", err: context.Canceled, sentinel: goflow.ErrExecutionCanceled},
+		{name: "deadline", err: context.DeadlineExceeded, sentinel: goflow.ErrExecutionTimeout},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			attempts := 0
+			mu := &sync.Mutex{}
+			registry := goflow.NewRegistry()
+			if err := registry.Register("boom", func() goflow.Node { return nodeWithCallCount{name: "boom", err: tt.err, attempts: &attempts, mu: mu} }); err != nil {
+				t.Fatal(err)
+			}
+			engine, err := goflow.New(goflow.Config{Registry: registry, Rules: []byte(`chain flow { boom }`), NodePolicies: map[string]goflow.RetryPolicy{"boom": {MaxAttempts: 3}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := engine.Execute(context.Background(), "flow", nil)
+			if !errors.Is(err, tt.err) {
+				t.Fatalf("error does not preserve context cause: %v", err)
+			}
+			if !errors.Is(err, tt.sentinel) {
+				t.Fatalf("error does not report execution sentinel: %v", err)
+			}
+			if result.Status != goflow.ExecutionCanceled {
+				t.Fatalf("execution status = %s, want %s", result.Status, goflow.ExecutionCanceled)
+			}
+			if len(result.Trace) != 1 || result.Trace[0].Status != goflow.NodeCanceled {
+				t.Fatalf("trace = %#v, want one canceled node", result.Trace)
+			}
+			if attempts != 1 {
+				t.Fatalf("context error was retried: attempts = %d, want 1", attempts)
+			}
+		})
+	}
+}
+
+// A wrapped context error (as a downstream component might return it) must
+// still be classified as a cancellation rather than a business failure.
+func TestWrappedContextErrorIsClassifiedAsCancellation(t *testing.T) {
+	registry := goflow.NewRegistry()
+	if err := registry.Register("wrapped", func() goflow.Node { return canceledNode{err: fmt.Errorf("upstream gave up: %w", context.Canceled)} }); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := goflow.New(goflow.Config{Registry: registry, Rules: []byte(`chain flow { wrapped }`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := engine.Execute(context.Background(), "flow", nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error does not preserve context cause: %v", err)
+	}
+	if !errors.Is(err, goflow.ErrExecutionCanceled) {
+		t.Fatalf("error does not report execution sentinel: %v", err)
+	}
+	if result.Status != goflow.ExecutionCanceled {
+		t.Fatalf("execution status = %s, want %s", result.Status, goflow.ExecutionCanceled)
+	}
+	if len(result.Trace) != 1 || result.Trace[0].Status != goflow.NodeCanceled {
+		t.Fatalf("trace = %#v, want one canceled node", result.Trace)
+	}
+}
+
+// An ordinary business error must keep being retried and recorded as a failed
+// node/execution — the cancellation classification must not swallow it.
+func TestBusinessErrorIsRetriedAndRecordedAsFailed(t *testing.T) {
+	attempts := 0
+	mu := &sync.Mutex{}
+	businessErr := errors.New("boom")
+	registry := goflow.NewRegistry()
+	if err := registry.Register("boom", func() goflow.Node {
+		return nodeWithCallCount{name: "boom", err: businessErr, attempts: &attempts, mu: mu}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := goflow.New(goflow.Config{Registry: registry, Rules: []byte(`chain flow { boom }`), NodePolicies: map[string]goflow.RetryPolicy{"boom": {MaxAttempts: 3}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := engine.Execute(context.Background(), "flow", nil)
+	if !errors.Is(err, businessErr) {
+		t.Fatalf("error = %v, want business error", err)
+	}
+	if !errors.Is(err, goflow.ErrNodeFailed) {
+		t.Fatalf("error does not report node failure: %v", err)
+	}
+	if result.Status != goflow.ExecutionFailed {
+		t.Fatalf("execution status = %s, want %s", result.Status, goflow.ExecutionFailed)
+	}
+	if len(result.Trace) != 1 || result.Trace[0].Status != goflow.NodeFailed {
+		t.Fatalf("trace = %#v, want one failed node", result.Trace)
+	}
+	if attempts != 3 {
+		t.Fatalf("business error was not retried: attempts = %d, want 3", attempts)
+	}
+}
+
+// Caller-side context cancellation must keep working: the execution is
+// recorded as canceled and the error is identifiable via errors.Is.
+func TestCallerContextCancelIsRecordedAsCanceled(t *testing.T) {
+	registry := newRegistry(testNode{name: "slow", delay: time.Second})
+	engine, err := goflow.New(goflow.Config{Registry: registry, Rules: []byte(`chain flow { slow }`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		cancel()
+	}()
+	result, err := engine.Execute(ctx, "flow", nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error does not preserve context cause: %v", err)
+	}
+	if !errors.Is(err, goflow.ErrExecutionCanceled) {
+		t.Fatalf("error does not report execution sentinel: %v", err)
+	}
+	if result.Status != goflow.ExecutionCanceled {
+		t.Fatalf("execution status = %s, want %s", result.Status, goflow.ExecutionCanceled)
+	}
+}
+
+// A canceled execution must be persisted to the repository as canceled, both at
+// the execution level and for the affected node trace.
+func TestCanceledExecutionIsPersistedAsCanceled(t *testing.T) {
+	store := goflow.NewMemoryExecutionRepository()
+	registry := goflow.NewRegistry()
+	if err := registry.Register("canceled", func() goflow.Node { return canceledNode{err: context.Canceled} }); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := goflow.New(goflow.Config{Registry: registry, Rules: []byte(`chain flow { canceled }`), ExecutionRepository: store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := engine.Execute(context.Background(), "flow", nil)
+	if !errors.Is(err, goflow.ErrExecutionCanceled) {
+		t.Fatalf("error = %v, want ErrExecutionCanceled", err)
+	}
+	record, err := engine.GetExecution(context.Background(), result.ExecutionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Status != "canceled" {
+		t.Fatalf("persisted status = %s, want canceled", record.Status)
+	}
+	if len(record.Nodes) != 1 || record.Nodes[0].Status != "canceled" {
+		t.Fatalf("persisted nodes = %#v, want one canceled node", record.Nodes)
 	}
 }

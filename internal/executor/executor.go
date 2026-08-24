@@ -174,10 +174,13 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 		} else {
 			err = node.Impl.Execute(ctx, exec)
 		}
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			// Keep the node failure readable to callers without exposing a
-			// cancellation from a nested dependency as an execution sentinel.
-			err = fmt.Errorf("node %s stopped: %v", node.Name, err)
+		if isContextError(err) {
+			// A downstream component may return a bare context error.
+			// Classify it so both the GoFlow sentinel and the original
+			// context cause stay identifiable via errors.Is instead of
+			// being masked, and so the node is recorded as canceled.
+			err = classifyContextError(err)
+			break
 		}
 		if err == nil {
 			break
@@ -197,7 +200,7 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 	status := core.NodeSucceeded
 	if err != nil {
 		status = core.NodeFailed
-		if errors.Is(err, core.ErrExecutionCanceled) {
+		if isCancellationError(err) {
 			status = core.NodeCanceled
 		}
 		if breaker != nil {
@@ -330,12 +333,47 @@ func toSlice(value any) ([]any, bool) {
 	}
 }
 
+// isContextError reports whether err is one of the standard context errors
+// (cancellation or deadline), potentially wrapped by a downstream component.
+func isContextError(err error) bool {
+	return err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded))
+}
+
+// isCancellationError reports whether err should be classified as a
+// cancellation at the node level, covering both GoFlow execution sentinels
+// and the underlying standard context causes.
+func isCancellationError(err error) bool {
+	if err == nil {
+		return false
+	}
+	return errors.Is(err, core.ErrExecutionCanceled) ||
+		errors.Is(err, core.ErrExecutionTimeout) ||
+		errors.Is(err, context.Canceled) ||
+		errors.Is(err, context.DeadlineExceeded)
+}
+
+// classifyContextError maps a standard context error onto the corresponding
+// GoFlow execution sentinel while preserving the original cause, so callers
+// can identify the failure with both errors.Is(err, context.Canceled) and
+// errors.Is(err, core.ErrExecutionCanceled). Errors already carrying a GoFlow
+// sentinel are returned untouched to avoid redundant wrapping; non-context
+// errors are returned unchanged.
 func classifyContextError(err error) error {
-	if errors.Is(err, context.DeadlineExceeded) {
-		return core.ErrExecutionTimeout
+	if err == nil {
+		return nil
 	}
-	if errors.Is(err, context.Canceled) {
-		return core.ErrExecutionCanceled
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		if errors.Is(err, core.ErrExecutionTimeout) {
+			return err
+		}
+		return fmt.Errorf("%w: %w", core.ErrExecutionTimeout, err)
+	case errors.Is(err, context.Canceled):
+		if errors.Is(err, core.ErrExecutionCanceled) {
+			return err
+		}
+		return fmt.Errorf("%w: %w", core.ErrExecutionCanceled, err)
+	default:
+		return err
 	}
-	return err
 }

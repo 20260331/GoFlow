@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sync/atomic"
 	"time"
@@ -135,7 +136,7 @@ func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any
 	err := e.exec.Execute(ctx, definition.Root, execContext)
 	status := core.ExecutionSucceeded
 	if err != nil {
-		status = core.ExecutionFailed
+		status = executionStatusFromError(err)
 	}
 	result := &core.ExecutionResult{ExecutionID: executionID, Chain: chain, Status: status, Error: err, Trace: execContext.Trace(), Context: execContext}
 	if output, ok := execContext.Get("output"); ok {
@@ -214,6 +215,23 @@ func executionStatus(status core.ExecutionStatus) execution.Status {
 	default:
 		return execution.Failed
 	}
+}
+
+// executionStatusFromError classifies the execution status for an error
+// returned by the executor. Context cancellation and timeout (whether from the
+// caller's context or surfaced by a node) are recorded as canceled so that
+// callers can distinguish them from ordinary business failures.
+func executionStatusFromError(err error) core.ExecutionStatus {
+	if err == nil {
+		return core.ExecutionSucceeded
+	}
+	if errors.Is(err, core.ErrExecutionCanceled) ||
+		errors.Is(err, core.ErrExecutionTimeout) ||
+		errors.Is(err, context.Canceled) ||
+		errors.Is(err, context.DeadlineExceeded) {
+		return core.ExecutionCanceled
+	}
+	return core.ExecutionFailed
 }
 func resultFromRecord(record execution.Record) *core.ExecutionResult {
 	status := core.ExecutionFailed
