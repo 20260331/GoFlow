@@ -1,0 +1,61 @@
+package heartbeat
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/goflow/goflow/internal/execution"
+)
+
+type transitionRepository struct {
+	record         execution.Record
+	beforeFirstPut func()
+	updated        bool
+}
+
+func (r *transitionRepository) Create(context.Context, execution.Record) error { return nil }
+func (r *transitionRepository) Get(context.Context, string) (execution.Record, error) {
+	return r.record, nil
+}
+func (r *transitionRepository) Update(_ context.Context, record execution.Record) error {
+	if !r.updated && r.beforeFirstPut != nil {
+		r.beforeFirstPut()
+	}
+	r.updated = true
+	r.record = record
+	return nil
+}
+func (r *transitionRepository) AppendNode(context.Context, string, execution.NodeRecord) error {
+	return nil
+}
+func (r *transitionRepository) FindByIdempotency(context.Context, string, string) (execution.Record, error) {
+	return execution.Record{}, execution.ErrNotFound
+}
+func (r *transitionRepository) List(context.Context, execution.Filter) ([]execution.Record, error) {
+	return []execution.Record{r.record}, nil
+}
+
+func TestBug027_HeartbeatDoesNotPauseExecutionThatFinishedAfterScan(t *testing.T) {
+	now := time.Now().UTC()
+	repository := &transitionRepository{record: execution.Record{
+		ID:          "execution-1",
+		Status:      execution.Running,
+		HeartbeatAt: now.Add(-time.Hour),
+	}}
+	repository.beforeFirstPut = func() {
+		repository.record.Status = execution.Succeeded
+		repository.record.HeartbeatAt = now
+	}
+
+	monitor := Monitor{Repository: repository}
+	if err := monitor.scan(context.Background(), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if repository.record.Status != execution.Succeeded {
+		t.Fatalf("status = %q, want succeeded", repository.record.Status)
+	}
+	if repository.updated {
+		t.Fatal("stale heartbeat scan overwrote a terminal execution")
+	}
+}
