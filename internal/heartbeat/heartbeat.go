@@ -2,6 +2,7 @@ package heartbeat
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/goflow/goflow/internal/execution"
@@ -43,15 +44,30 @@ func (m Monitor) scan(ctx context.Context, staleAfter time.Duration) error {
 	}
 	now := time.Now().UTC()
 	for _, record := range records {
-		if now.Sub(record.HeartbeatAt) > staleAfter {
-			if record.Status != execution.Running {
+		if now.Sub(record.HeartbeatAt) <= staleAfter {
+			continue
+		}
+		// The List snapshot may be stale by the time we write back: the
+		// execution could have transitioned to a terminal state between the
+		// List and the Update. Re-read the current record and only pause it
+		// when it is still running and its heartbeat is still expired.
+		current, err := m.Repository.Get(ctx, record.ID)
+		if err != nil {
+			if errors.Is(err, execution.ErrNotFound) {
 				continue
 			}
-			record.Status = execution.Paused
-			record.Error = "heartbeat expired"
-			if err := m.Repository.Update(ctx, record); err != nil {
-				return err
-			}
+			return err
+		}
+		if current.Status != execution.Running {
+			continue
+		}
+		if now.Sub(current.HeartbeatAt) <= staleAfter {
+			continue
+		}
+		current.Status = execution.Paused
+		current.Error = "heartbeat expired"
+		if err := m.Repository.Update(ctx, current); err != nil {
+			return err
 		}
 	}
 	return nil
