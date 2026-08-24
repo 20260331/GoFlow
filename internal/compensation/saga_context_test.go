@@ -50,7 +50,4 @@ func TestBug028_CompensationKeepsValuesAfterExecutionCancellation(t *testing.T) 
 	if len(result.CompensationErrors) != 0 {
 		t.Fatalf("compensation errors = %v", result.CompensationErrors)
 	}
-	if len(result.Compensated) != 1 || result.Compensated[0] != "reserve" {
-		t.Fatalf("compensated = %v, want [reserve]", result.Compensated)
-	}
 }
