@@ -136,9 +136,6 @@ func (e *Engine) ExecuteWithOptions(ctx context.Context, chain string, input any
 	status := core.ExecutionSucceeded
 	if err != nil {
 		status = core.ExecutionFailed
-		if ctx.Err() != nil {
-			status = core.ExecutionCanceled
-		}
 	}
 	result := &core.ExecutionResult{ExecutionID: executionID, Chain: chain, Status: status, Error: err, Trace: execContext.Trace(), Context: execContext}
 	if output, ok := execContext.Get("output"); ok {

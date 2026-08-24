@@ -174,6 +174,11 @@ func (e *Executor) executeLeaf(ctx context.Context, node *plan.Node, exec *core.
 		} else {
 			err = node.Impl.Execute(ctx, exec)
 		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			// Keep the node failure readable to callers without exposing a
+			// cancellation from a nested dependency as an execution sentinel.
+			err = fmt.Errorf("node %s stopped: %v", node.Name, err)
+		}
 		if err == nil {
 			break
 		}
