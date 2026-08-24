@@ -10,18 +10,19 @@ import (
 
 type transitionRepository struct {
 	record         execution.Record
-	beforeFirstPut func()
+	beforeFirstGet func()
 	updated        bool
 }
 
 func (r *transitionRepository) Create(context.Context, execution.Record) error { return nil }
 func (r *transitionRepository) Get(context.Context, string) (execution.Record, error) {
+	if r.beforeFirstGet != nil {
+		r.beforeFirstGet()
+		r.beforeFirstGet = nil
+	}
 	return r.record, nil
 }
 func (r *transitionRepository) Update(_ context.Context, record execution.Record) error {
-	if !r.updated && r.beforeFirstPut != nil {
-		r.beforeFirstPut()
-	}
 	r.updated = true
 	r.record = record
 	return nil
@@ -43,7 +44,7 @@ func TestBug027_HeartbeatDoesNotPauseExecutionThatFinishedAfterScan(t *testing.T
 		Status:      execution.Running,
 		HeartbeatAt: now.Add(-time.Hour),
 	}}
-	repository.beforeFirstPut = func() {
+	repository.beforeFirstGet = func() {
 		repository.record.Status = execution.Succeeded
 		repository.record.HeartbeatAt = now
 	}
