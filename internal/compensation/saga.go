@@ -42,7 +42,7 @@ func (s *Saga) Run(ctx context.Context) (Result, error) {
 	result := Result{CompensationErrors: make(map[string]error)}
 	for _, step := range steps {
 		if err := step.Execute(ctx); err != nil {
-			compensate(context.Background(), steps, result)
+			compensate(ctx, steps, result)
 			return result, fmt.Errorf("saga step %s: %w", step.Name, err)
 		}
 		result.Completed = append(result.Completed, step.Name)
