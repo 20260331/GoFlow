@@ -52,9 +52,18 @@ func (b *Bus) Publish(event Event) {
 	if event.OccurredAt.IsZero() {
 		event.OccurredAt = time.Now().UTC()
 	}
+	// Take a snapshot of the current subscribers while holding the read lock,
+	// then dispatch outside the lock. Callbacks are free to Subscribe or to
+	// unsubscribe themselves (or one another) without deadlocking on b.mu,
+	// and dispatch sees exactly the subscribers that existed when Publish
+	// began — concurrent mutations do not change this delivery.
 	b.mu.RLock()
-	defer b.mu.RUnlock()
+	handlers := make([]Handler, 0, len(b.handlers))
 	for _, handler := range b.handlers {
+		handlers = append(handlers, handler)
+	}
+	b.mu.RUnlock()
+	for _, handler := range handlers {
 		func() { defer func() { _ = recover() }(); handler(event) }()
 	}
 }
